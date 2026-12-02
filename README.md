@@ -24,7 +24,7 @@ Headers and endpoint path do not affect attribution. DSH's built-in `llm-pi-ai` 
 ## Features
 
 - **Vibe attribution metadata**: Stamps the 15-field metadata shape sent by the official Vibe CLI (`call_type` derived from request purpose/iteration, `call_source: "vibe_code"`, probed OS/product version/terminal emulator, session & message IDs).
-- **Native DSH Settings UI (`lib/client.js`)**: Adds a dedicated **Mistral (Responses)** section in DSH Settings to manage the API key, Base URL, model list (with live `/v1/models` picker), per-model reasoning effort ladders, image budgets, and attribution/request options.
+- **Native DSH Settings UI (`lib/client.js`)**: Adds a dedicated **Mistral (Responses)** section in DSH Settings to manage the API key & credential name (`apiKeyEnv`), Base URL, model list (with live `/v1/models` picker), per-model reasoning effort ladders, image budgets, and collapsible advanced/custom parameters (`headers` and global/per-model `extraBody`).
 - **Image attachments, single-image compression & batch offload**:
   - Resolves DSH durable image attachments via `ctx.attachments.readImageRequest()`, downscaling and compressing each image within `requestImagePixelBudget` (default `2048×2048`) and `requestImageMaxBytes` (default `1 MiB`).
   - Integrates with DSH's built-in `@deepseek-ai/dsh-compaction-image-offload`: once retained images exceed `maxRequestImages` (**default `18`**) or `maxRequestImageBytes` (**default `20 MiB`**), raises `IMAGE_OFFLOAD_REQUIRED` to offload the oldest `imageOffloadCountQuantum` (**default `10`**) images into read-only path placeholders and retries seamlessly without consuming retry budget.
@@ -70,14 +70,13 @@ git clone https://github.com/MoYuSOwO/dsh-mistral-response.git ~/.dsh/profiles/d
 
 ### 1. API Key
 
-This route owns its own credential and **never borrows another provider's key** (`MISTRAL_API_KEY`). Resolution order:
+This route owns its own credential and **never borrows another provider's key** (`MISTRAL_API_KEY`), and never stores plaintext keys in YAML. Resolution order:
 
-1. Direct `apiKey` field in plugin config (`role('secret')`, redacted on read).
-2. DSH credential store entry named by `apiKeyEnv` (default: `MISTRAL_RESPONSE_API_KEY`) — recommended via the **Settings → Mistral（Responses）** UI or CLI:
+1. DSH credential store entry named by `apiKeyEnv` (default: `MISTRAL_RESPONSE_API_KEY`) — recommended via the **Settings → Mistral（Responses）** UI or CLI:
    ```bash
    dsh credentials set MISTRAL_RESPONSE_API_KEY
    ```
-3. Environment variable named by `apiKeyEnv` (`MISTRAL_RESPONSE_API_KEY`).
+2. Environment variable named by `apiKeyEnv` (`MISTRAL_RESPONSE_API_KEY`).
 
 ### 2. Settings Reference
 
@@ -85,10 +84,9 @@ All fields are `.volatile()`, so edits apply in place without remounting the plu
 
 | Field | Default | Description |
 |---|---|---|
-| `apiKey` | `""` | Direct secret API key (optional; prefer credential store) |
 | `apiKeyEnv` | `MISTRAL_RESPONSE_API_KEY` | Credential store key & fallback environment variable name |
 | `baseURL` | `https://api.mistral.ai/v1` | Mistral API base URL |
-| `models` | `[]` | Pinned model descriptors (`[]` discovers live models via `GET /v1/models`) |
+| `models` | `[]` | Pinned model descriptors (`[]` discovers live models via `GET /v1/models`); each row also supports optional per-model `extraBody` |
 | `maxRequestImages` | `18` | Max retained images per request; offload triggers once **exceeded** (19th image) |
 | `imageOffloadCountQuantum` | `10` | Oldest images offloaded per count overflow (must be `<= maxRequestImages`) |
 | `maxRequestImageBytes` | `20971520` (`20 MiB`) | Max base64-encoded image payload per request |
@@ -101,6 +99,8 @@ All fields are `.volatile()`, so edits apply in place without remounting the plu
 | `terminalEmulator` | `auto` | `auto` probes the environment; any other string pins `metadata.terminal_emulator` |
 | `timeoutMs` | `600000` | Per-attempt HTTP timeout in milliseconds (`1000`–`3600000`) |
 | `maxRetries` | `2` | Retries on `429` / `5xx` / transport errors (`0`–`10`) |
+| `headers` | `{}` | Custom HTTP request headers (useful for gateways/proxies); core headers (`authorization`, `content-type`, `accept`, `user-agent`) are protected |
+| `extraBody` | `{}` | Extra top-level JSON fields merged into every request body (`models[].extraBody` overrides global `extraBody`). Core keys (`model`, `input`, `stream`, `instructions`, `tools`) are protected; `metadata` and `reasoning` shallow-merge so Vibe keys and `reasoning.effort` stay intact |
 
 ### Image Budget Behavior (Example)
 

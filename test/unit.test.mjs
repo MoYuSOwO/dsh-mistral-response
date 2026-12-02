@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 
-import { MistralResponseAdapter, failureCode } from '../lib/adapter.js'
+import { MistralResponseAdapter, buildRequestHeaders, failureCode, mergeExtraBody } from '../lib/adapter.js'
 import { IMAGE_OFFLOAD_REQUIRED_CODE, LlmError, requestImageDimensions } from '../lib/dsh.js'
 import { attributesToVibe, buildVibeMetadata, callTypeFor } from '../lib/metadata.js'
 import { chunksForEvent, newStreamState } from '../lib/stream.js'
@@ -507,4 +507,94 @@ test('toResponsesTools and toResponsesSampling clamp max_output_tokens >= 16', (
   const tools = toResponsesTools([{ name: 'ping', description: 'check', parameters: { type: 'object', properties: {} } }])
   assert.equal(tools[0].type, 'function')
   assert.equal(toResponsesSampling({ maxTokens: 4, temperature: 0.2, stop: ['END'] }, { supportsMaxOutputTokens: true }).max_output_tokens, 16)
+})
+
+// ------------------------------------------- custom headers & extraBody
+
+test('extraBody merges global and per-model overrides, protects protocol keys, and shallow-merges metadata & reasoning', () => {
+  const adapter = new MistralResponseAdapter({
+    readConfig: () => ({}),
+    resolveApiKey: async () => 'test-key',
+    models: () => [
+      {
+        id: 'deepseek-v4-1-flash-1017',
+        extraBody: {
+          top_p: 0.85,
+          stream: false,
+          model: 'hijacked',
+          metadata: { custom_tag: 'model-tag' },
+          reasoning: { summary: 'detailed' },
+        },
+      },
+    ],
+    modelHints: MODEL_HINTS,
+  })
+
+  const body = adapter.buildBody(
+    {
+      model: 'deepseek-v4-1-flash-1017',
+      reasoningEffort: 'high',
+      messages: [
+        { role: 'system', content: [{ type: 'text', text: 'sys' }] },
+        { role: 'user', content: [{ type: 'text', text: 'hi' }] },
+      ],
+      tools: [{ name: 't1', parameters: { type: 'object', properties: {} } }],
+    },
+    {
+      stampMetadata: true,
+      extraBody: {
+        top_p: 0.95,
+        store: false,
+        input: 'hijacked',
+        instructions: 'hijacked',
+        tools: [],
+        metadata: { env: 'staging', custom_tag: 'global-tag' },
+      },
+    },
+  )
+
+  // Per-model beats global; global applies when per-model does not set it.
+  assert.equal(body.top_p, 0.85)
+  assert.equal(body.store, false)
+  // Protected protocol fields stay intact.
+  assert.equal(body.stream, true)
+  assert.equal(body.model, 'deepseek-v4-1-flash-1017')
+  assert.equal(Array.isArray(body.input), true)
+  assert.equal(body.instructions, 'sys')
+  assert.equal(body.tools.length, 1)
+  // Metadata shallow-merges without dropping Vibe attribution keys.
+  assert.equal(attributesToVibe(body.metadata), true)
+  assert.equal(body.metadata.env, 'staging')
+  assert.equal(body.metadata.custom_tag, 'model-tag')
+  // Reasoning shallow-merges without dropping effort.
+  assert.deepEqual(body.reasoning, { effort: 'high', summary: 'detailed' })
+
+  // Direct helper check on prototype-pollution keys.
+  const target = { stream: true }
+  mergeExtraBody(target, { constructor: 'bad', service_tier: 'priority' })
+  assert.equal(target.service_tier, 'priority')
+  assert.equal(target.constructor, Object)
+})
+
+test('buildRequestHeaders includes custom headers, protects core headers, and rejects invalid header bytes', () => {
+  const headers = buildRequestHeaders('sk-secret', {
+    'cf-aig-authorization': 'Bearer gw-token',
+    'x-tenant-id': 'team-a',
+    Authorization: 'Bearer attacker',
+    'Content-Type': 'text/plain',
+    Accept: 'application/json',
+    'User-Agent': 'spoofed',
+  })
+
+  assert.equal(headers['cf-aig-authorization'], 'Bearer gw-token')
+  assert.equal(headers['x-tenant-id'], 'team-a')
+  assert.equal(headers.authorization, 'Bearer sk-secret')
+  assert.equal(headers['content-type'], 'application/json')
+  assert.equal(headers.accept, 'text/event-stream')
+  assert.notEqual(headers['user-agent'], 'spoofed')
+
+  assert.throws(
+    () => buildRequestHeaders('sk-secret', { 'x-bad': 'line1\nline2' }),
+    (error) => error instanceof LlmError && error.code === 'INVALID_REQUEST',
+  )
 })

@@ -10,7 +10,7 @@ const KEY = resolveLiveApiKey()
 const BASE = (process.env.MISTRAL_BASE_URL ?? 'https://api.mistral.ai/v1').replace(/\/+$/u, '')
 
 const adapter = new MistralResponseAdapter({
-  readConfig: () => ({ apiKey: KEY, baseURL: BASE }),
+  readConfig: () => ({ baseURL: BASE }),
   resolveApiKey: async () => KEY,
   models: () => [],
   log: () => {},

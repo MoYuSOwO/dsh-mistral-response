@@ -24,7 +24,7 @@ HTTP 请求头与端点路径均不影响归账。DSH 内置的 `llm-pi-ai` 适�
 ## 核心特性
 
 - **完整 Vibe 归账元数据**：按官方 Vibe CLI 的 15 字段形态写入 `metadata`（自动根据请求用途/轮次推断 `call_type`、`call_source: "vibe_code"`，并探测真实系统版本、架构与终端类型）。
-- **独立 DSH 设置页（`lib/client.js`）**：在 DSH 设置里提供专属 **Mistral（Responses）** 页面，支持直接管理 API Key、Base URL、拉取/编辑模型列表与每个模型的思考等级映射、调整图片压缩/卸载预算以及归账与重试参数。
+- **独立 DSH 设置页（`lib/client.js`）**：在 DSH 设置里提供专属 **Mistral（Responses）** 页面，支持管理 API Key 与凭据名（`apiKeyEnv`）、Base URL、拉取/编辑模型列表与每个模型的思考等级映射、调整图片压缩/卸载预算，并在折叠的「高级与自定义参数」中配置自定义 HTTP 请求头（`headers`）和全局/单模型级 `extraBody` JSON。
 - **原生图片附件、单图压缩与批量卸载**：
   - 接入 DSH 持久附件服务 `ctx.attachments.readImageRequest()`，发送前自动按 `requestImagePixelBudget`（默认 `2048×2048`）与 `requestImageMaxBytes`（默认 `1 MiB`）缩放压缩单张图片。
   - 对接 DSH 内置 `@deepseek-ai/dsh-compaction-image-offload`：当历史保留图片**超过 `maxRequestImages`（默认 `18` 张）**或 base64 总体积超过 `maxRequestImageBytes`（默认 `20 MiB`）时，自动抛出 `IMAGE_OFFLOAD_REQUIRED`，由 DSH 持久化卸载最旧的 `imageOffloadCountQuantum`（默认 **`10` 张**）为带只读路径的占位文本并无缝重试（不消耗重试次数）。
@@ -70,14 +70,13 @@ git clone https://github.com/MoYuSOwO/dsh-mistral-response.git ~/.dsh/profiles/d
 
 ### 1. API Key
 
-本路由独立管理自己的凭据，**不会借用其他供应商的 `MISTRAL_API_KEY`**。解析优先级：
+本路由独立管理自己的凭据，**不会借用其他供应商的 `MISTRAL_API_KEY`**，也不会在 YAML 中明文存放 Key。解析优先级：
 
-1. 插件配置里的直填 `apiKey`（`role('secret')`，读取时自动脱敏）；
-2. DSH 凭据库中由 `apiKeyEnv` 指定的条目（默认 `MISTRAL_RESPONSE_API_KEY`），推荐在设置页填写或执行：
+1. DSH 凭据库中由 `apiKeyEnv` 指定的条目（默认 `MISTRAL_RESPONSE_API_KEY`），推荐在设置页填写或执行：
    ```bash
    dsh credentials set MISTRAL_RESPONSE_API_KEY
    ```
-3. 同名环境变量 `MISTRAL_RESPONSE_API_KEY`（或自定义的 `apiKeyEnv`）。
+2. 同名环境变量 `MISTRAL_RESPONSE_API_KEY`（或自定义的 `apiKeyEnv`）。
 
 ### 2. 配置项一览
 
@@ -85,10 +84,9 @@ git clone https://github.com/MoYuSOwO/dsh-mistral-response.git ~/.dsh/profiles/d
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
-| `apiKey` | `""` | 直填 API Key（可选，推荐优先使用凭据库） |
 | `apiKeyEnv` | `MISTRAL_RESPONSE_API_KEY` | 凭据库名称与回落环境变量名 |
 | `baseURL` | `https://api.mistral.ai/v1` | Mistral API 端点 |
-| `models` | `[]` | 固定模型列表；留空时自动从 `GET /v1/models` 发现账号可用模型 |
+| `models` | `[]` | 固定模型列表；留空时自动从 `GET /v1/models` 发现账号可用模型，每个模型支持可选单模型 `extraBody` |
 | `maxRequestImages` | `18` | 单次请求最多保留图片张数；**超过该值（第 19 张）触发卸载** |
 | `imageOffloadCountQuantum` | `10` | 超限时一次批量卸载最旧图片的张数（须 `<= maxRequestImages`） |
 | `maxRequestImageBytes` | `20971520`（`20 MiB`） | 单次请求图片 base64 总字节上限 |
@@ -101,6 +99,8 @@ git clone https://github.com/MoYuSOwO/dsh-mistral-response.git ~/.dsh/profiles/d
 | `terminalEmulator` | `auto` | `auto` 自动探测环境；其他值固定写入 |
 | `timeoutMs` | `600000` | 单次请求超时毫秒数（`1000`–`3600000`） |
 | `maxRetries` | `2` | `429` / `5xx` / 网络错误重试次数（`0`–`10`） |
+| `headers` | `{}` | 自定义 HTTP 请求头（适用于中转网关/代理）；核心头（`authorization` / `content-type` / `accept` / `user-agent`）受保护不可覆盖 |
+| `extraBody` | `{}` | 合并到请求体顶层的自定义 JSON 参数（单模型 `models[].extraBody` 优先级高于全局）。核心协议字段（`model` / `input` / `stream` / `instructions` / `tools`）受保护不可覆盖；`metadata` 与 `reasoning` 浅合并，不会冲掉 Vibe 归账键和 `reasoning.effort` |
 
 ### 图片卸载规则示例
 
