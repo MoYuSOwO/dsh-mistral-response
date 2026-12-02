@@ -1,0 +1,25 @@
+{
+  "name": "Mistral (Responses)",
+  "description": "Mistral /v1/responses route with Vibe attribution metadata and image offload budgets. Native adapter — no proxy, no port.",
+  "fields": {
+    "apiKey": "API key (stored redacted)",
+    "apiKeyEnv": "Credential / environment variable name",
+    "models": "Model list (empty = discover from /v1/models)",
+    "callTypePolicy": "call_type policy",
+    "callTypePolicy.auto": "auto — derive from the request's purpose",
+    "callTypePolicy.main_call": "always main_call",
+    "callTypePolicy.secondary_call": "always secondary_call",
+    "userPlan": "user_plan value",
+    "agentVersion": "agent_version / version",
+    "terminalEmulator": "terminal_emulator (auto = probe the environment)",
+    "baseURL": "Endpoint",
+    "stampMetadata": "Stamp Vibe attribution metadata",
+    "timeoutMs": "Request timeout (ms)",
+    "maxRetries": "Retry limit",
+    "maxRequestImages": "Max retained images per request (offload triggers when exceeded)",
+    "imageOffloadCountQuantum": "Oldest images offloaded per count overflow",
+    "maxRequestImageBytes": "Max base64 image payload per request (bytes)",
+    "requestImagePixelBudget": "Per-image total pixel budget",
+    "requestImageMaxBytes": "Per-image target encoded size (bytes)"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "name": "dsh-mistral-response",
+  "version": "0.2.0",
+  "description": "Mistral Responses protocol route with Vibe attribution metadata and image offload budgets — a native DeepSeek Harness LLM adapter, no proxy.",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "scripts": {
+    "test": "node --test test/unit.test.mjs && node test/verify-contract.mjs"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MoYuSOwO/dsh-mistral-response.git"
+  },
+  "homepage": "https://github.com/MoYuSOwO/dsh-mistral-response#readme",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "mistral",
+    "responses-api",
+    "vibe",
+    "llm-adapter"
+  ],
+  "files": [
+    "lib",
+    "locale",
+    "LICENSE",
+    "README.md",
+    "README_zh.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  }
+}

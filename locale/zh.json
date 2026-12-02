@@ -1,0 +1,25 @@
+{
+  "name": "Mistral（Responses）",
+  "description": "Mistral /v1/responses 路由，带 Vibe 归账 metadata 与图片预算压缩。原生适配器，不用代理、不占端口。",
+  "fields": {
+    "apiKey": "API Key（直填，保存后脱敏）",
+    "apiKeyEnv": "凭据 / 环境变量名",
+    "models": "模型列表（留空则自动拉取 /v1/models）",
+    "callTypePolicy": "call_type 策略",
+    "callTypePolicy.auto": "自动——按请求用途推断",
+    "callTypePolicy.main_call": "固定 main_call",
+    "callTypePolicy.secondary_call": "固定 secondary_call",
+    "userPlan": "user_plan 取值",
+    "agentVersion": "agent_version / version",
+    "terminalEmulator": "terminal_emulator（auto = 探测环境）",
+    "baseURL": "端点",
+    "stampMetadata": "写入 Vibe 归账 metadata",
+    "timeoutMs": "请求超时（毫秒）",
+    "maxRetries": "重试次数",
+    "maxRequestImages": "单次请求保留图片上限（超过触发卸载）",
+    "imageOffloadCountQuantum": "每次批量卸载最旧图片的张数",
+    "maxRequestImageBytes": "单次请求图片 base64 总字节上限",
+    "requestImagePixelBudget": "单张图片最大像素预算",
+    "requestImageMaxBytes": "单张图片压缩目标字节数"
+  }
+}
