@@ -363,7 +363,10 @@ test('image pipeline: 18 retained images pass with single-image pixel/byte compr
   // 4096x2048 (8M px) must be downscaled into 2048*2048 (4M px) budget while preserving aspect ratio.
   const firstTarget = attachments.calls[0].target
   assert.ok(firstTarget.width * firstTarget.height <= DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET)
-  assert.equal(firstTarget.maxBytes, DEFAULT_REQUEST_IMAGE_MAX_BYTES)
+  // DSH 0.3.0 split the old `maxBytes` into a hard cap and a preferred target,
+  // and `validateTarget()` rejects the whole object when either is missing.
+  assert.equal(firstTarget.maxImageBytes, DEFAULT_REQUEST_IMAGE_MAX_BYTES)
+  assert.equal(firstTarget.imageTargetBytes, DEFAULT_REQUEST_IMAGE_MAX_BYTES)
 
   const body = adapter.buildBody(
     { model: 'deepseek-v4-1-flash-1017', messages },
